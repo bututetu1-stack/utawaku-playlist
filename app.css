@@ -254,3 +254,11 @@ dialog h2{font-size:18px}
 .npl button{display:inline-flex;gap:4px;align-items:center;border:0;background:none;color:var(--sub);font-size:12.5px;padding:0;cursor:pointer}
 .npl button svg{width:15px;height:15px}.npl button:hover{color:var(--ink)}
 .ph .cta{margin-top:10px}
+/* 日本語の改行：文節で折り返す（Chrome/Edge 119+。非対応ブラウザは従来どおり） */
+body{word-break:auto-phrase;line-break:strict;overflow-wrap:break-word}
+h1,h2,.lead,.hint,.empty,.ph b,.ph span,.sidenote,.sc .nm{text-wrap:pretty}
+.ph b,.ph span{text-wrap:balance}
+input,textarea,select,.sm1,.sm2,.npt .t,.npt .a{word-break:normal}
+/* 空のときの案内は格子の1マスではなく全幅に */
+.sgrid>.empty{grid-column:1/-1}
+.urlrow input{flex:1;width:auto!important}.urlrow .btn{flex:none;padding:0 14px}
