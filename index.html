@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>歌枠プレイリスト</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 推し活の道具。明るく、でも操作は迷わない。
+IDEA: ライブのセットリスト用紙 + ペンライト。
+PICTURE: プレイヤーそのもの（動画と「いま歌ってる曲」）。
+COLOUR and TYPE: 白地 / 墨 / ペンライトピンク、補助にラベンダー。Zen Maru Gothic。
+LAYOUT: 上にプレイヤーとセトリ、下に曲の追加フォーム。600px以下で縦積み。
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16121a);--ink:light-dark(#1d1820,#f3eef5);--sub:light-dark(#6d6473,#b4a9ba);
+--pink:#ec2f74;--pinkS:light-dark(#fde7ef,#3a1626);--lav:light-dark(#f3f0fa,#221c2a);--line:light-dark(#e6e0ea,#352d3c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:12px;padding:16px max(4vw,16px);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:22px;font-weight:900;letter-spacing:.02em}
+header h1 b{color:var(--pink)}
+.wrap{max-width:1240px;margin:0 auto;padding:20px max(4vw,16px) 48px}
+.stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+.vid>div,.vid iframe{position:absolute;inset:0;width:100%;height:100%}
+.vid .ph{background:#000;display:grid;place-items:center;color:#cfc6d6;text-align:center;padding:20px;font-size:15px}.vid .ph[hidden]{display:none}
+.now{margin-top:14px}
+.now .t{font-size:clamp(22px,3vw,30px);font-weight:900;line-height:1.15;text-wrap:balance}
+.now .a{color:var(--sub);margin-top:2px}
+.bar{height:6px;background:var(--lav);border-radius:3px;margin:12px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--pink);border-radius:3px}
+.tm{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-weight:700;white-space:nowrap}
+.btn:hover{border-color:var(--pink)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.btn.on{background:var(--pinkS);border-color:var(--pink);color:var(--pink)}
+.btn.main{background:var(--pink);border-color:var(--pink);color:#fff;min-width:96px}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.msg{min-height:22px;font-size:14px;color:var(--pink);margin-top:8px}
+.list{background:var(--lav);border-radius:14px;padding:14px}
+.lh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.lh h2{margin:0;font-size:18px;flex:1}
+select,input,textarea{min-height:44px;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);width:100%}
+.lh select{width:auto;max-width:100%}
+ol{list-style:none;margin:0;padding:0;max-height:min(62vh,560px);overflow-y:auto}
+li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 6px;border-radius:10px;cursor:pointer}
+li:hover{background:var(--bg)}
+li.cur{background:var(--bg);box-shadow:inset 3px 0 0 var(--pink)}
+li .n{color:var(--sub);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+li.cur .n{color:var(--pink);font-weight:900}
+li .s{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .m{font-size:13px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li .ops{display:flex;gap:2px}
+.ic{width:36px;height:36px;border:0;background:none;border-radius:8px;cursor:pointer;color:var(--sub);font-size:15px}
+.ic:hover{background:var(--pinkS);color:var(--pink)}
+.empty{color:var(--sub);font-size:14px;padding:18px 6px;line-height:1.7}
+.add{margin-top:28px;border-top:1px solid var(--line);padding-top:20px}
+.add h2{margin:0 0 4px;font-size:20px}
+.hint{color:var(--sub);font-size:14px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.grid .w2{grid-column:span 2}.grid .w4{grid-column:1/-1}
+label{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+.tin{display:flex;gap:6px}.tin input{flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:16px}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+textarea{min-height:120px;font-size:13px;font-family:ui-monospace,Consolas,monospace}
+.banner{display:none;background:var(--pinkS);border:1.5px solid var(--pink);border-radius:12px;padding:12px 14px;margin-bottom:16px;gap:10px;align-items:center;flex-wrap:wrap}
+.banner.show{display:flex}.banner p{margin:0;flex:1 1 220px}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}ol{max-height:none}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid .w2{grid-column:1/-1}header h1{font-size:19px}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .25s linear}}
+</style>
+</head>
+<body>
+<header><h1><b>♪</b> 歌枠プレイリスト</h1></header>
+<div class="wrap">
+  <div class="banner" id="banner"><p id="bannerText"></p>
+    <button class="btn sm main" id="bnAdd">追加する</button>
+    <button class="btn sm" id="bnReplace">今のリストと入れ替える</button>
+    <button class="btn sm" id="bnNo">読み込まない</button></div>
+
+  <section class="stage">
+    <div>
+      <div class="vid"><div id="player"></div><div class="ph" id="ph">曲を追加して ▶ を押すと、ここで再生されます</div></div>
+      <div class="now">
+        <div class="t" id="nowT">まだ再生していません</div>
+        <div class="a" id="nowA">右のリストから曲を選んでください</div>
+        <div class="bar"><i id="barI"></i></div>
+        <div class="tm"><span id="tmA">0:00</span><span id="tmB">0:00</span></div>
+        <div class="ctl">
+          <button class="btn" id="bPrev" aria-label="前の曲">⏮ 前へ</button>
+          <button class="btn main" id="bPlay">▶ 再生</button>
+          <button class="btn" id="bNext" aria-label="次の曲">次へ ⏭</button>
+          <button class="btn" id="bShuf" aria-pressed="false">🔀 シャッフル</button>
+          <button class="btn" id="bRep">🔁 全曲リピート</button>
+        </div>
+        <div class="msg" id="msg" role="status"></div>
+      </div>
+    </div>
+
+    <aside class="list">
+      <div class="lh"><h2>セットリスト <span id="cnt" style="color:var(--sub);font-size:14px"></span></h2>
+        <select id="fSinger" aria-label="歌い手で絞り込み"></select></div>
+      <ol id="ol"></ol>
+    </aside>
+  </section>
+
+  <section class="add" id="addSec">
+    <h2 id="formTitle">曲を追加</h2>
+    <p class="hint">YouTubeの配信アーカイブのURLと、歌の始まりと終わりを入れます。時間は「1:23:45」「83:45」「5025」（秒）のどれでもOK。<br>URLを入れて「動画を読み込む」を押すと上のプレイヤーで探せるので、ちょうどいい所で「今の位置」を押すと時間が入ります。</p>
+    <form id="form" autocomplete="off">
+      <div class="grid">
+        <div class="w4"><label for="iUrl">配信のURL</label>
+          <div class="tin"><input id="iUrl" placeholder="https://www.youtube.com/watch?v=… や https://youtu.be/…" required>
+          <button type="button" class="btn" id="bLoad">動画を読み込む</button></div></div>
+        <div class="w2"><label for="iTitle">曲名</label><input id="iTitle" placeholder="例：夜に駆ける" required></div>
+        <div class="w2"><label for="iSinger">歌い手</label><input id="iSinger" list="singers" placeholder="例：Aさん"><datalist id="singers"></datalist></div>
+        <div class="w2"><label for="iStart">開始</label>
+          <div class="tin"><input id="iStart" placeholder="1:02:30" inputmode="numeric" required><button type="button" class="btn sm" id="bNowS">今の位置</button></div></div>
+        <div class="w2"><label for="iEnd">終了</label>
+          <div class="tin"><input id="iEnd" placeholder="1:06:10" inputmode="numeric" required><button type="button" class="btn sm" id="bNowE">今の位置</button></div></div>
+      </div>
+      <div class="row">
+        <button class="btn main" type="submit" id="bSave">リストに追加</button>
+        <button class="btn" type="button" id="bTry">この区間を試聴</button>
+        <button class="btn" type="button" id="bCancel" hidden>編集をやめる</button>
+      </div>
+      <div class="msg" id="fmsg" role="status"></div>
+    </form>
+  </section>
+
+  <details>
+    <summary>共有・バックアップ</summary>
+    <p class="hint">「共有リンク」をコピーして送ると、相手はそのリンクを開くだけで同じプレイリストを読み込めます。リストはこのブラウザに自動保存されますが、念のため下のテキストを控えておくと安心です。</p>
+    <div class="row" style="margin-top:0">
+      <button class="btn main" id="bShare">共有リンクをコピー</button>
+      <button class="btn" id="bExport">テキストに書き出す</button>
+      <button class="btn" id="bImport">テキストから読み込む（追加）</button>
+      <button class="btn" id="bClear">全曲削除</button>
+    </div>
+    <textarea id="io" style="margin-top:12px" placeholder="ここに書き出し／読み込みのテキストが入ります"></textarea>
+    <div class="msg" id="imsg" role="status"></div>
+  </details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='utawaku-playlist-v1';
+
+// ---------- データ ----------
+let songs=[];   // {id,vid,title,singer,start,end}
+let st={shuffle:false,repeat:'all',filter:''};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){songs=d.songs||[];Object.assign(st,d.st||{})}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({songs,st}))}catch(e){}};
+const uid=()=>Math.random().toString(36).slice(2,10);
+
+// ---------- 変換 ----------
+function parseTime(s){
+  s=String(s||'').trim().replace(/：/g,':').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+  if(!s)return NaN;
+  const hms=s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s?)?$/i);
+  if(/[hms]/i.test(s)&&hms)return (+hms[1]||0)*3600+(+hms[2]||0)*60+(+hms[3]||0);
+  if(!/^\d+(:\d{1,2}){0,2}(\.\d+)?$/.test(s))return NaN;
+  return s.split(':').reduce((a,p)=>a*60+parseFloat(p),0);
+}
+function fmt(t){t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=String(t%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`}
+function parseUrl(u){
+  u=String(u||'').trim();
+  if(/^[\w-]{11}$/.test(u))return {vid:u,t:NaN};
+  let url;try{url=new URL(u)}catch(e){return null}
+  let vid=null;const h=url.hostname.replace(/^www\.|^m\.|^music\./,'');
+  if(h==='youtu.be')vid=url.pathname.slice(1,12);
+  else if(h==='youtube.com'||h==='youtube-nocookie.com'){
+    vid=url.searchParams.get('v');
+    const m=url.pathname.match(/^\/(?:live|shorts|embed|v)\/([\w-]{11})/);if(m)vid=m[1];
+  }
+  if(!vid||!/^[\w-]{11}$/.test(vid))return null;
+  return {vid,t:parseTime(url.searchParams.get('t')||url.searchParams.get('start')||'')};
+}
+
+// ---------- 再生順 ----------
+let order=[],pos=-1,curId=null,playing=false,advancing=false;
+const visible=()=>songs.filter(s=>!st.filter||s.singer===st.filter);
+function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function rebuildOrder(keepCur=true){
+  const ids=visible().map(s=>s.id);
+  if(st.shuffle){
+    order=shuffleArr(ids.filter(id=>id!==curId));
+    if(keepCur&&curId&&ids.includes(curId))order.unshift(curId);
+  }else order=ids;
+  pos=curId?order.indexOf(curId):-1;
+}
+
+// ---------- 表示 ----------
+function renderList(){
+  const singers=[...new Set(songs.map(s=>s.singer).filter(Boolean))].sort();
+  if(st.filter&&!singers.includes(st.filter))st.filter='';
+  $('fSinger').innerHTML=`<option value="">すべての歌い手</option>`+singers.map(s=>`<option${s===st.filter?' selected':''}>${esc(s)}</option>`).join('');
+  $('singers').innerHTML=singers.map(s=>`<option value="${esc(s)}">`).join('');
+  const v=visible();
+  const total=v.reduce((a,s)=>a+(s.end-s.start),0);
+  $('cnt').textContent=v.length?`${v.length}曲・${fmt(total)}`:'';
+  const shown=st.shuffle?order.map(id=>v.find(s=>s.id===id)).filter(Boolean):v;
+  $('ol').innerHTML=shown.length?shown.map((s,i)=>`<li data-id="${esc(s.id)}" class="${s.id===curId?'cur':''}">
+    <span class="n">${s.id===curId&&playing?'♪':i+1}</span>
+    <span><div class="s">${esc(s.title)}</div><div class="m">${esc(s.singer||'歌い手未設定')} ・ ${fmt(s.start)}〜${fmt(s.end)}（${fmt(s.end-s.start)}）</div></span>
+    <span class="ops"><button class="ic" data-act="edit" aria-label="編集" title="編集">✎</button><button class="ic" data-act="del" aria-label="削除" title="削除">✕</button></span></li>`).join('')
+    :`<div class="empty">${songs.length?'この歌い手の曲はまだありません。':'まだ曲がありません。<br>下の「曲を追加」から、配信URLと歌の開始・終了時間を入れてください。'}</div>`;
+  $('bShuf').classList.toggle('on',st.shuffle);$('bShuf').setAttribute('aria-pressed',st.shuffle);
+  $('bRep').classList.toggle('on',st.repeat!=='off');
+  $('bRep').textContent={all:'🔁 全曲リピート',one:'🔂 1曲リピート',off:'➡ リピートなし'}[st.repeat];
+  $('bPlay').textContent=playing?'⏸ 一時停止':'▶ 再生';
+}
+function renderNow(){
+  const s=songs.find(x=>x.id===curId);
+  $('nowT').textContent=s?s.title:'まだ再生していません';
+  $('nowA').textContent=s?(s.singer||'歌い手未設定'):'右のリストから曲を選んでください';
+}
+const say=(t,el='msg')=>{$(el).textContent=t;clearTimeout(say[el]);if(t)say[el]=setTimeout(()=>$(el).textContent='',5000)};
+
+// ---------- YouTube ----------
+let player=null,ready=false,mode='list',pending=null; // mode: list | preview
+window.onYouTubeIframeAPIReady=()=>{
+  player=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,modestbranding:1},
+    events:{onReady:()=>{ready=true;if(pending){pending();pending=null}},
+      onStateChange:e=>{
+        if(e.data===YT.PlayerState.PLAYING){playing=true;$('ph').hidden=true;renderList()}
+        else if(e.data===YT.PlayerState.PAUSED){playing=false;renderList()}
+        else if(e.data===YT.PlayerState.ENDED&&mode==='list')songEnded();
+      },
+      onError:e=>{
+        const why={2:'URLが正しくないようです',5:'この動画は再生できません',100:'動画が見つかりません（削除・非公開・メン限の可能性）',101:'この動画は埋め込み再生が許可されていません',150:'この動画は埋め込み再生が許可されていません',153:'プレイヤーの設定エラーです（ページをサーバー経由で開いてください）'}[e.data]||'再生エラー';
+        say(why+'。'+(mode==='list'&&order.length>1?'3秒後に次の曲へ進みます。':''));
+        if(mode==='list'&&order.length>1)setTimeout(()=>next(true),3000);
+      }}});
+};
+const withPlayer=f=>{if(ready)f();else pending=f};
+const tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
+
+function playId(id){
+  const s=songs.find(x=>x.id===id);if(!s)return;
+  mode='list';curId=id;pos=order.indexOf(id);if(pos<0){rebuildOrder();}
+  advancing=false;$('ph').hidden=true;
+  withPlayer(()=>player.loadVideoById({videoId:s.vid,startSeconds:s.start,endSeconds:s.end}));
+  renderNow();renderList();
+}
+function songEnded(){
+  if(advancing)return;advancing=true;
+  if(st.repeat==='one'){playId(curId);return}
+  next(true);
+}
+function next(auto){
+  if(!order.length)return;
+  if(pos+1>=order.length){
+    if(auto&&st.repeat==='off'){playing=false;advancing=false;try{player.pauseVideo()}catch(e){}say('最後の曲まで再生しました');renderList();return}
+    if(st.shuffle){const last=curId;order=shuffleArr(order.slice());if(order.length>1&&order[0]===last)order.push(order.shift())}
+    pos=-1;
+  }
+  playId(order[pos+1]);
+}
+function prev(){
+  if(!order.length)return;
+  if(ready&&curId&&mode==='list'){const s=songs.find(x=>x.id===curId);if(s&&player.getCurrentTime()-s.start>3){player.seekTo(s.start,true);return}}
+  playId(order[(pos-1+order.length)%order.length]);
+}
+
+// 進行バーと終了チェック（endSeconds が効かない場合の保険）
+setInterval(()=>{
+  if(!ready||!player.getCurrentTime)return;
+  const t=player.getCurrentTime()||0;
+  if(mode==='preview'){$('tmA').textContent=fmt(t);$('tmB').textContent=fmt(player.getDuration?.()||0);$('barI').style.width=((t/(player.getDuration()||1))*100)+'%';return}
+  const s=songs.find(x=>x.id===curId);if(!s)return;
+  const len=Math.max(1,s.end-s.start),p=Math.min(1,Math.max(0,(t-s.start)/len));
+  $('barI').style.width=(p*100)+'%';$('tmA').textContent=fmt(t-s.start);$('tmB').textContent=fmt(len);
+  if(playing&&t>=s.end-0.25)songEnded();
+},250);
+
+// ---------- 操作 ----------
+$('bPlay').onclick=()=>{
+  if(!order.length){say('まず曲を追加してください');return}
+  if(!curId||mode==='preview'){playId(order[Math.max(0,pos)]||order[0]);return}
+  withPlayer(()=>playing?player.pauseVideo():player.playVideo());
+};
+$('bNext').onclick=()=>next(false);
+$('bPrev').onclick=prev;
+$('bShuf').onclick=()=>{st.shuffle=!st.shuffle;rebuildOrder();save();renderList();say(st.shuffle?'シャッフルON：毎周ちがう順番で流れます':'シャッフルOFF：リストの順番で流れます')};
+$('bRep').onclick=()=>{st.repeat={all:'one',one:'off',off:'all'}[st.repeat];save();renderList()};
+$('fSinger').onchange=e=>{st.filter=e.target.value;rebuildOrder();save();renderList()};
+$('ol').onclick=e=>{
+  const li=e.target.closest('li');if(!li)return;const id=li.dataset.id,act=e.target.closest('[data-act]')?.dataset.act;
+  if(act==='del'){const s=songs.find(x=>x.id===id);songs=songs.filter(x=>x.id!==id);if(curId===id)curId=null;rebuildOrder();save();renderList();say(`「${s.title}」を削除しました`);lastDel=s;return}
+  if(act==='edit'){startEdit(id);return}
+  playId(id);
+};
+let lastDel=null;
+
+// ---------- フォーム ----------
+let editId=null;
+function startEdit(id){
+  const s=songs.find(x=>x.id===id);if(!s)return;editId=id;
+  $('iUrl').value='https://youtu.be/'+s.vid;$('iTitle').value=s.title;$('iSinger').value=s.singer||'';
+  $('iStart').value=fmt(s.start);$('iEnd').value=fmt(s.end);
+  $('formTitle').textContent='曲を編集';$('bSave').textContent='変更を保存';$('bCancel').hidden=false;
+  $('addSec').scrollIntoView({behavior:'smooth'});$('iTitle').focus({preventScroll:true});
+}
+function endEdit(){editId=null;$('formTitle').textContent='曲を追加';$('bSave').textContent='リストに追加';$('bCancel').hidden=true}
+$('bCancel').onclick=()=>{endEdit();$('form').reset()};
+function readForm(){
+  const u=parseUrl($('iUrl').value);if(!u)return 'YouTubeのURLが読み取れません';
+  const start=parseTime($('iStart').value),end=parseTime($('iEnd').value);
+  if(isNaN(start))return '開始時間の形が読み取れません（例：1:02:30）';
+  if(isNaN(end))return '終了時間の形が読み取れません（例：1:06:10）';
+  if(end<=start)return '終了は開始より後にしてください';
+  const title=$('iTitle').value.trim();if(!title)return '曲名を入れてください';
+  return {vid:u.vid,start,end,title,singer:$('iSinger').value.trim()};
+}
+$('iUrl').addEventListener('change',()=>{const u=parseUrl($('iUrl').value);if(u&&!isNaN(u.t)&&!$('iStart').value)$('iStart').value=fmt(u.t)});
+$('form').onsubmit=e=>{
+  e.preventDefault();const r=readForm();if(typeof r==='string'){say(r,'fmsg');return}
+  if(editId){Object.assign(songs.find(x=>x.id===editId),r);say(`「${r.title}」を更新しました`,'fmsg');endEdit()}
+  else{songs.push({id:uid(),...r});say(`「${r.title}」を追加しました（${fmt(r.end-r.start)}）`,'fmsg')}
+  rebuildOrder();save();renderList();renderNow();
+  $('iTitle').value='';$('iStart').value='';$('iEnd').value='';$('iTitle').focus();
+};
+$('bLoad').onclick=()=>{
+  const u=parseUrl($('iUrl').value);if(!u){say('YouTubeのURLが読み取れません','fmsg');return}
+  mode='preview';playing=false;$('ph').hidden=true;
+  $('nowT').textContent='時間を探しています';$('nowA').textContent='シークして、歌の始まり・終わりで「今の位置」を押してください';
+  withPlayer(()=>player.loadVideoById({videoId:u.vid,startSeconds:isNaN(u.t)?(parseTime($('iStart').value)||0):u.t}));
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+const grab=el=>{if(!ready||!player.getVideoData?.().video_id){say('先に「動画を読み込む」を押してください','fmsg');return}$(el).value=fmt(player.getCurrentTime());};
+$('bNowS').onclick=()=>grab('iStart');$('bNowE').onclick=()=>grab('iEnd');
+$('bTry').onclick=()=>{
+  const r=readForm();if(typeof r==='string'){say(r,'fmsg');return}
+  mode='preview';$('ph').hidden=true;$('nowT').textContent='試聴中：'+r.title;$('nowA').textContent=`${fmt(r.start)}〜${fmt(r.end)}`;
+  withPlayer(()=>player.loadVideoById({videoId:r.vid,startSeconds:r.start,endSeconds:r.end}));
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+
+// ---------- 共有・書き出し ----------
+const pack=list=>list.map(s=>[s.vid,s.start,s.end,s.title,s.singer||'']);
+const unpack=a=>(Array.isArray(a)?a:[]).filter(r=>Array.isArray(r)&&/^[\w-]{11}$/.test(r[0])&&+r[2]>+r[1])
+  .map(r=>({id:uid(),vid:r[0],start:+r[1],end:+r[2],title:String(r[3]||'無題').slice(0,200),singer:String(r[4]||'').slice(0,100)}));
+const b64e=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+async function copy(text,el){try{await navigator.clipboard.writeText(text);say('コピーしました',el)}catch(e){$('io').value=text;say('自動コピーできなかったので、下の欄からコピーしてください',el)}}
+$('bShare').onclick=()=>{const v=visible();if(!v.length){say('共有する曲がありません','imsg');return}
+  copy(location.href.split('#')[0]+'#p'+b64e(JSON.stringify(pack(v))),'imsg')};
+$('bExport').onclick=()=>{$('io').value=JSON.stringify(pack(songs));say(`${songs.length}曲分を書き出しました`,'imsg')};
+$('bImport').onclick=()=>{let add=[];try{add=unpack(JSON.parse($('io').value))}catch(e){}
+  if(!add.length){say('読み込める曲が見つかりませんでした','imsg');return}
+  songs.push(...add);rebuildOrder();save();renderList();say(`${add.length}曲を追加しました`,'imsg')};
+$('bClear').onclick=()=>{if($('bClear').dataset.arm){songs=[];curId=null;rebuildOrder();save();renderList();renderNow();delete $('bClear').dataset.arm;$('bClear').textContent='全曲削除';say('全曲削除しました','imsg')}
+  else{$('bClear').dataset.arm=1;$('bClear').textContent='本当に削除する？もう一度押す';setTimeout(()=>{delete $('bClear').dataset.arm;$('bClear').textContent='全曲削除'},4000)}};
+
+// 共有リンクから開いたとき
+let incoming=[];
+if(location.hash.startsWith('#p')){try{incoming=unpack(JSON.parse(b64d(location.hash.slice(2))))}catch(e){}}
+if(incoming.length){
+  $('bannerText').textContent=`共有されたプレイリスト（${incoming.length}曲）があります。`;$('banner').classList.add('show');
+  const done=()=>{$('banner').classList.remove('show');history.replaceState(null,'',location.pathname+location.search);rebuildOrder();save();renderList()};
+  $('bnAdd').onclick=()=>{songs.push(...incoming);done();say(`${incoming.length}曲を追加しました`)};
+  $('bnReplace').onclick=()=>{songs=incoming;curId=null;done();renderNow();say(`${incoming.length}曲のリストに入れ替えました`)};
+  $('bnNo').onclick=done;
+  if(!songs.length){songs=incoming;done();say(`共有された${incoming.length}曲を読み込みました`)}
+}
+
+rebuildOrder();renderList();renderNow();
+}
+</script>
+</body>
+</html>
