@@ -168,22 +168,28 @@ function tint(){
 // ================= YouTube プレイヤー =================
 let player=null,ready=false,pending=null,mode='list',playing=false;
 let order=[],pos=-1,curId=null,advancing=false,dragging=false,preview=null;
+// プレイヤーの出来事（本体と小窓の両方のプレイヤーから呼ばれる）
+function onState(e,from){
+  if(from!==player)return; // いま使っていない方のプレイヤーは無視
+  const S=YT.PlayerState;
+  if(e.data===S.PLAYING){playing=true;if(!pipWin)$('#ph').hidden=true;if(/自動再生/.test($('#pmsg').textContent))pmsg('');wake()}
+  else if(e.data===S.PAUSED){playing=false;wake()}
+  else if(e.data===S.ENDED){playing=false;if(mode==='list')songEnded();wake()}
+  renderPlay();
+}
+function onErr(e,from){
+  if(from!==player)return;
+  const why={2:'URLが正しくないようです',5:'この動画は再生できません',100:'動画が見つかりません（削除・非公開・メン限の可能性）',101:'配信者が埋め込み再生を許可していません',150:'配信者が埋め込み再生を許可していません',153:'プレイヤーの設定エラーです'}[e.data]||'再生エラー';
+  const skip=mode==='list'&&order.length>1;
+  pmsg(why+(skip?'。3秒後に次の曲へ進みます':''));
+  if(skip)setTimeout(()=>next(true),3000);
+}
+let mainPlayer=null;
 window.onYouTubeIframeAPIReady=()=>{
-  player=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,modestbranding:1},
+  const p=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,modestbranding:1},
     events:{onReady:()=>{ready=true;if(pending){const f=pending;pending=null;f()}},
-      onStateChange:e=>{
-        const S=YT.PlayerState;
-        if(e.data===S.PLAYING){playing=true;$('#ph').hidden=true;if(/自動再生/.test($('#pmsg').textContent))pmsg('');wake()}
-        else if(e.data===S.PAUSED){playing=false;wake()}
-        else if(e.data===S.ENDED){playing=false;if(mode==='list')songEnded();wake()}
-        renderPlay();
-      },
-      onError:e=>{
-        const why={2:'URLが正しくないようです',5:'この動画は再生できません',100:'動画が見つかりません（削除・非公開・メン限の可能性）',101:'配信者が埋め込み再生を許可していません',150:'配信者が埋め込み再生を許可していません',153:'プレイヤーの設定エラーです'}[e.data]||'再生エラー';
-        const skip=mode==='list'&&order.length>1;
-        pmsg(why+(skip?'。3秒後に次の曲へ進みます':''));
-        if(skip)setTimeout(()=>next(true),3000);
-      }}});
+      onStateChange:e=>onState(e,p),onError:e=>onErr(e,p)}});
+  player=mainPlayer=p;
 };
 const withPlayer=f=>{showDock();if(ready)f();else pending=f};
 function showDock(){$('#app').classList.add('has-media')}
@@ -264,8 +270,8 @@ function renderPlay(){
   $('#bRep').setAttribute('aria-label',{all:'リピート：全曲',one:'リピート：1曲',off:'リピート：なし'}[r]);
 }
 setInterval(()=>{
-  if(!ready||!player.getCurrentTime)return;
-  const t=player.getCurrentTime()||0;
+  if(!ready||!player||!player.getCurrentTime)return;
+  let t=0;try{t=player.getCurrentTime()||0;lastPos={t,vid:player.getVideoData?.().video_id}}catch(e){return}
   let a,b;
   if(mode==='preview'&&preview){a=preview.start;b=preview.end>preview.start?preview.end:(player.getDuration()||a+1)}
   else{const s=db.songs.find(x=>x.id===curId);if(!s)return;a=s.start;b=s.end;
@@ -294,6 +300,53 @@ const seek=$('#seek');
 seek.addEventListener('input',()=>{dragging=true;seek.style.setProperty('--p',(seek.value/seek.max*100)+'%')});
 seek.addEventListener('change',()=>{dragging=false;if(!ready)return;const a=mode==='preview'&&preview?preview.start:(db.songs.find(x=>x.id===curId)||{}).start;if(a!=null)player.seekTo(a+ +seek.value,true)});
 if('mediaSession' in navigator){try{navigator.mediaSession.setActionHandler('nexttrack',()=>next(false));navigator.mediaSession.setActionHandler('previoustrack',prev)}catch(e){}}
+
+// ================= 小窓プレイヤー（PC：Document Picture-in-Picture） =================
+// 小窓の中に pip.html を開き、そこで新しいプレイヤーを作って続きから再生する。
+// 曲送りなどの仕組みはこの画面のものを使い、操作先のプレイヤー（player）だけを切り替える。
+let pipWin=null,pipPlayer=null,lastPos={t:0,vid:null},pipFrom=null;
+const canPip='documentPictureInPicture' in window;
+function curEnd(){
+  const s=db.songs.find(x=>x.id===curId);
+  if(mode==='list'&&s)return s.end;
+  if(preview&&preview.end>preview.start)return preview.end;
+}
+function moveTo(p,{t,vid},play){
+  if(!vid)return;
+  const end=curEnd();lastLoad=Date.now();
+  const o={videoId:vid,startSeconds:t,...(end>t?{endSeconds:end}:{})};
+  play?p.loadVideoById(o):p.cueVideoById(o);
+}
+const pipHost={
+  ready(p){pipPlayer=p;const from=pipFrom;pipFrom=null;player=p;if(from)moveTo(p,from,from.play)},
+  state(e,p){onState(e,p)},error(e,p){onErr(e,p)},
+  toggle(){$('#bPlay').click()},next(){next(false)},prev(){prev()},
+  info(){return{title:$('#nowT').textContent,sub:$('#nowA').textContent,playing,acc:getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()}}
+};
+async function openPip(){
+  if(!canPip)return;
+  if(pipWin){pipWin.focus?.();return}
+  const from={...lastPos,play:playing};
+  let w;try{w=await documentPictureInPicture.requestWindow({width:440,height:330})}catch(e){toast('小窓を開けませんでした');return}
+  pipWin=w;pipFrom=from;w.host=pipHost;
+  w.document.title='うたきり';
+  w.document.body.style.cssText='margin:0;background:#100E16;overflow:hidden';
+  const f=w.document.createElement('iframe');f.src=new URL('pip.html',location.href).href;f.allow='autoplay; encrypted-media';
+  f.style.cssText='border:0;width:100vw;height:100vh;display:block';w.document.body.append(f);
+  try{mainPlayer.pauseVideo()}catch(e){}
+  $('#ph').innerHTML='<b>小窓で再生中</b><span>小窓を閉じると、ここで続きから再生します</span><button class="cta" id="pipBack" type="button">ここに戻す</button>';
+  $('#ph').hidden=false;$('#pipBack').onclick=()=>w.close();
+  w.addEventListener('pagehide',closePip,{once:true});
+}
+function closePip(){
+  const from={...lastPos},was=playing;
+  pipWin=null;pipPlayer=null;pipFrom=null;player=mainPlayer;
+  $('#ph').innerHTML='<b>歌枠の歌だけ、流しっぱなしに。</b><span>曲を選ぶか「セトリを追加」から始めましょう</span>';
+  $('#ph').hidden=!!from.vid;
+  if(from.vid)moveTo(mainPlayer,from,was);
+}
+if(canPip)$('#bPip').hidden=false;
+$('#bPip').onclick=openPip;
 
 // 画面を消さない（Wake Lock）
 let lock=null;

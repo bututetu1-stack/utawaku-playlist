@@ -13,6 +13,7 @@ https://bututetu1-stack.github.io/utawaku-playlist/
 - シャッフル・全曲／1曲リピート・次に再生・お気に入り・検索・並べ替え
 - 共有リンクでプレイリストを丸ごと渡せる。データはブラウザ内とURLだけ（サーバーなし）
 - ホーム画面に追加でアプリとして使える（PWA）。オフラインでも一覧の閲覧・編集は可能
+- PC（Chrome / Edge）では「小窓」ボタンでプレイヤーを常に手前の小さな窓に切り離せる（Document Picture-in-Picture）。曲送りもそのまま続く
 
 ## できないこと（YouTube の規約による）
 

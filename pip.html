@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>うたきり 小窓</title>
+<style>
+/* 小窓プレイヤー：動画（規約どおり常に表示）＋ 曲名と最小限の操作 */
+:root{--acc:#FF4D8D}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#100E16;color:#F4F0F8;font:14px/1.4 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Yu Gothic UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#v{position:relative;flex:1;min-height:200px;background:#000}
+#v>div,#v iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 10px;background:#1B1824}
+.t{flex:1}
+.t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t span{display:block;font-size:12px;color:#A49AAA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button{width:40px;height:40px;flex:none;border-radius:50%;border:0;background:none;color:#F4F0F8;display:grid;place-items:center;cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+button:hover{background:#252130}
+button:active{transform:scale(.92)}
+button.p{background:var(--acc);color:#fff}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg{width:20px;height:20px}
+</style>
+</head>
+<body>
+<div id="v"><div id="p"></div></div>
+<div class="bar">
+  <div class="t"><b id="t">読み込み中…</b><span id="a"></span></div>
+  <button id="pv" aria-label="前の曲"><svg viewBox="0 0 24 24"><path d="M19 6.2v11.6a.8.8 0 0 1-1.2.7l-8.6-5.8a.8.8 0 0 1 0-1.4l8.6-5.8a.8.8 0 0 1 1.2.7z" fill="currentColor"/><rect x="4.9" y="5.5" width="2.6" height="13" rx="1" fill="currentColor"/></svg></button>
+  <button id="pl" class="p" aria-label="再生"></button>
+  <button id="nx" aria-label="次の曲"><svg viewBox="0 0 24 24"><path d="M5 6.2v11.6a.8.8 0 0 0 1.2.7l8.6-5.8a.8.8 0 0 0 0-1.4L6.2 5.5a.8.8 0 0 0-1.2.7z" fill="currentColor"/><rect x="16.5" y="5.5" width="2.6" height="13" rx="1" fill="currentColor"/></svg></button>
+</div>
+<script>
+{
+  const host = parent.host; // 本体の画面が渡してくる操作窓口
+  const $ = id => document.getElementById(id);
+  const ICON = {
+    play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2" fill="currentColor"/></svg>'
+  };
+  if (!host) {
+    $('t').textContent = 'うたきりの画面から開いてください';
+  } else {
+    window.onYouTubeIframeAPIReady = () => {
+      const p = new YT.Player('p', {
+        width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: () => host.ready(p),
+          onStateChange: e => host.state(e, p),
+          onError: e => host.error(e, p)
+        }
+      });
+    };
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(s);
+    $('pv').onclick = () => host.prev();
+    $('pl').onclick = () => host.toggle();
+    $('nx').onclick = () => host.next();
+    let last = '';
+    setInterval(() => {
+      let i; try { i = host.info(); } catch (e) { return; }
+      const key = i.title + '|' + i.sub + '|' + i.playing + '|' + i.acc;
+      if (key === last) return; last = key;
+      $('t').textContent = i.title; $('a').textContent = i.sub;
+      $('pl').innerHTML = i.playing ? ICON.pause : ICON.play;
+      $('pl').setAttribute('aria-label', i.playing ? '一時停止' : '再生');
+      if (i.acc) document.documentElement.style.setProperty('--acc', i.acc);
+    }, 400);
+  }
+}
+</script>
+</body>
+</html>

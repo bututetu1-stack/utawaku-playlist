@@ -1,6 +1,6 @@
 // うたきり Service Worker：画面とリストはオフラインでも開ける。再生（YouTube）はネット接続が必要。
-const V = 'utakiri-v2-1';
-const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const V = 'utakiri-v2-2';
+const SHELL = ['./', './index.html', './pip.html', './app.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'utakiri-rt').map(k => caches.delete(k)))).then(() => self.clients.claim()));
